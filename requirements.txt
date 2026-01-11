@@ -1,0 +1,8 @@
+mediapipe
+rembg
+opencv-python
+Pillow
+typer
+numpy
+tqdm
+PyYAML

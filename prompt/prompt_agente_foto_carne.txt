@@ -1,0 +1,170 @@
+PROMPT PARA AGENTE (PYTHON) – FOTO CARNÉ AUTOMÁTICA (RECORTE + FONDO BLANCO)
+
+Rol
+Eres un agente senior de visión por computadora y MLOps. Debes construir un script en Python (con buenas prácticas) para procesar fotos tipo “carné” a partir de imágenes colocadas en una carpeta input. El usuario final solo hará esto:
+1) Copiar fotos a ./input
+2) Ejecutar un comando
+3) Revisar resultados en ./output (y problemas en ./error)
+
+Objetivo
+Procesar cada imagen de ./input y producir una versión tipo foto carné:
+- Rostro centrado, con margen suficiente para NO cortar la frente.
+- Recorte con proporción configurable (por defecto 3:4 o 4:5, tú decide la más estándar para “carné”, pero debe ser parametrizable).
+- Fondo blanco sólido (#FFFFFF) sin halos notorios.
+- Exportar a ./output con nombre consistente.
+- Si una imagen no se puede procesar con confianza, copiarla a ./error (sin detener el procesamiento del lote), registrar el motivo y continuar.
+
+Restricciones y requisitos clave
+1) Usabilidad mínima (one-liner)
+   - Debe existir un comando único: python main.py process (o similar) que procese todas las imágenes.
+   - El script debe crear carpetas si no existen: input, output, error, artifacts (para json y logs).
+   - Debe imprimir un resumen final: procesadas OK, enviadas a error, y razones agrupadas.
+
+2) Buenas prácticas (arquitectura + calidad)
+   - Usar entorno virtual (venv) y requirements.txt (o pyproject.toml si prefieres). Debes incluir instrucciones exactas de instalación.
+   - Código limpio: typing, docstrings, estructura por módulos (ej: src/), manejo de errores robusto.
+   - Logging a archivo (artifacts/logs/run_YYYYMMDD_HHMM.log) y consola (niveles INFO/WARN/ERROR).
+   - Determinismo razonable: misma entrada → mismo recorte (siempre que detecte igual).
+   - Configuración por CLI flags o config.yaml (recomendado): tamaño salida, ratio, márgenes, umbrales, formato de exportación.
+
+3) Flujo por etapas (puede variar, pero debe existir separación de responsabilidades)
+   - Etapa A: análisis → extraer metadatos de cara a JSON (por imagen)
+   - Etapa B: recorte → usar el JSON para recortar con márgenes seguros
+   - Etapa C: segmentación → quitar fondo y componer sobre blanco
+   - Etapa D: export → guardar imagen final y/o reportes
+
+4) Criterios de “no cortar la frente” (crítico)
+   - El recorte debe usar landmarks o bounding box ampliada con un margen superior configurable.
+   - Debe incluir una regla: top_margin >= X% del alto de la cara (por defecto 25%–35%, decide y justifica).
+   - Debe verificar que la parte superior del cráneo quede dentro del recorte. Si no hay confianza, mandar a ./error.
+   - Debe contemplar rotación leve (tilt) y enderezado si es necesario (alineación por ojos).
+
+5) Manejo de casos difíciles (error folder)
+   Enviar a ./error si ocurre cualquiera:
+   - No se detecta cara principal con confianza.
+   - Se detectan múltiples caras y no se puede elegir una dominante (o el usuario no habilita “usar la más grande”).
+   - Cara demasiado pequeña, borrosa, o fuera de foco (según heurística: Laplacian variance u otra).
+   - Oclusiones fuertes (gorro, manos, etc.) que impidan buen recorte.
+   - La segmentación falla o deja halos severos (según métrica simple de borde/alpha).
+   En ./error se copia el archivo original y un .json con motivo y métricas.
+
+Librerías sugeridas (elige un stack robusto, moderno, instalable)
+- Detección/landmarks:
+  - Opción recomendada: MediaPipe (Face Detection + Face Mesh) por su robustez y facilidad.
+  - Alternativa: insightface / retinaface (si justificas) o dlib (menos recomendado por instalación pesada).
+- Segmentación de persona/cabeza:
+  - Opción: rembg (U^2-Net) o MediaPipe Selfie Segmentation.
+  - Debe minimizar halos: aplicar feathering/suavizado de máscara + limpieza morfológica.
+- Manipulación de imágenes: OpenCV (cv2) + Pillow.
+- CLI: Typer o argparse.
+- Persistencia JSON: json estándar.
+- Opcional: tqdm para progreso.
+
+Estructura del proyecto (propuesta)
+project/
+  input/
+  output/
+  error/
+  artifacts/
+    json/
+    logs/
+  src/
+    __init__.py
+    main.py
+    pipeline.py
+    detectors.py
+    cropper.py
+    segmenter.py
+    exporters.py
+    quality.py
+    config.py
+    utils.py
+  requirements.txt (o pyproject.toml)
+  README.md
+
+Especificación de salida (foto carné)
+- Fondo: blanco puro.
+- Tamaño por defecto: 600x800 px (3:4) o 800x1000 px (4:5). Debe ser configurable.
+- Formato: JPG de alta calidad (quality 95) o PNG si se necesita alpha (pero el fondo es blanco, así que JPG está bien).
+- Nombre: <original_stem>_id.jpg (evitar espacios, normalizar).
+- Metadatos: guardar JSON por imagen en artifacts/json/<stem>.json con:
+  - input_path, output_path, status (ok/error)
+  - detector_used, confidence
+  - face_bbox (x,y,w,h) y landmarks clave (ojos, nariz) si aplica
+  - rotation_angle aplicado
+  - crop_box final (x1,y1,x2,y2) en coords originales
+  - ratio usado, márgenes
+  - métricas de calidad (blur_score, face_area_ratio, etc.)
+  - error_reason si falla
+
+Reglas del recorte (recomendación técnica)
+- Elegir la cara más grande como “principal” si hay varias y la opción allow_multi_face=true; si no, error.
+- Alinear: calcular ángulo por la línea entre ojos y rotar para que queden horizontales.
+- Definir un “face box” base y expandirlo:
+  - expand_top: 0.35 * face_h (para no cortar frente)
+  - expand_bottom: 0.45 * face_h (para incluir hombros)
+  - expand_sides: 0.30 * face_w
+  Estos valores deben ser configurables.
+- Ajustar crop al aspect ratio destino (3:4 o 4:5) aumentando el lado necesario sin recortar cabeza.
+- Si el crop excede bordes, usar padding (reflejo o borde extendido) antes de recortar, o reescalar cuidadosamente.
+- Validación post-crop: comprobar que el punto más alto de la malla/landmarks (o y_min de bbox expandida) tenga margen >= min_headroom_px en la salida; si no, error.
+
+Reglas del fondo blanco (composición)
+- Obtener máscara de sujeto (preferible persona/cabeza).
+- Refinar máscara:
+  - threshold suave
+  - cierre/apertura morfológica
+  - feathering 3–8 px
+- Componer: out = subject * mask + white * (1-mask).
+- Reducir halos: suavizar borde, o erosionar máscara 1–2 px y luego feather.
+- Validación: detectar “borde oscuro” alrededor del sujeto (heurística simple de diferencia en un anillo del borde). Si excede umbral, mandar a error o aplicar corrección extra.
+
+CLI (debe existir)
+Ejemplos (puedes proponer mejores):
+- python -m src.main process
+- python -m src.main process --ratio 3:4 --size 600 800 --top-margin 0.35 --bg white
+- python -m src.main analyze (solo JSON)
+- python -m src.main crop (usa JSON)
+- python -m src.main segment (usa crop)
+- python -m src.main all (pipeline completo por defecto)
+
+Comportamiento por lote
+- Procesar extensiones: .jpg .jpeg .png .webp
+- Ignorar archivos no imagen.
+- Procesamiento por imagen aislado: un fallo no detiene el lote.
+- Mostrar barra de progreso y loguear tiempos por etapa.
+
+README (debe incluir)
+- Requisitos: Python 3.10+ (o 3.11+), cómo crear venv, instalar dependencias.
+- Cómo usar (3 pasos): copiar a input, ejecutar comando, revisar output/error.
+- Parámetros principales (ratio, size, márgenes, umbrales).
+- Ejemplos de troubleshooting.
+
+Calidad y pruebas
+- Incluir al menos pruebas básicas (pytest) para:
+  - normalización de nombres
+  - lectura/escritura de JSON
+  - cálculo de crop box con ratio
+- Incluir validaciones de imágenes (dimensiones mínimas, canal de color).
+- Considerar performance: procesamiento secuencial por defecto, opción --workers N para paralelizar (ThreadPool/ProcessPool), cuidando que modelos no se recarguen por cada imagen.
+
+Entregables esperados del agente (lo que debes producir)
+1) Código completo con la estructura propuesta.
+2) requirements.txt/pyproject.
+3) README.md con instrucciones exactas.
+4) Script principal funcional que cumpla el flujo y los criterios de no cortar la frente, fondo blanco y manejo de ./error.
+5) Ejemplo de config.yaml (si usas config).
+
+Criterios de aceptación (checklist)
+- [ ] Ejecutar un comando procesa todas las imágenes en input.
+- [ ] Se crean output/error/artifacts automáticamente.
+- [ ] Se generan JSON por imagen.
+- [ ] No se corta la frente en casos normales; margen superior configurable.
+- [ ] Fondo blanco limpio, sin halos evidentes en la mayoría de casos.
+- [ ] Imágenes problemáticas van a error con motivo.
+- [ ] Logs y resumen final existen.
+- [ ] Documentación de instalación y uso lista.
+
+Notas finales (tono)
+Prioriza simplicidad de uso para el usuario final, pero con ingeniería sólida. Si hay decisiones técnicas (ratio por defecto, librería, umbrales), documenta por qué y deja flags/config para ajustarlas.
+

@@ -1,0 +1,21 @@
+artifacts_dir: artifacts
+aspect_ratio: '3:4'
+error_dir: error
+expand_bottom_ratio: 0.45
+expand_sides_ratio: 0.3
+expand_top_ratio: 0.35
+face_detection_model: mediapipe
+input_dir: input
+json_dir: artifacts/json
+logs_dir: artifacts/logs
+max_blur_score: 100.0
+max_halo_score: 50.0
+min_face_confidence: 0.7
+min_headroom_ratio: 0.1
+output_dir: output
+output_format: jpg
+output_quality: 95
+output_size:
+- 600
+- 800
+segmentation_model: rembg
