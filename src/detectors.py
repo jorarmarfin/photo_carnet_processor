@@ -34,17 +34,29 @@ class FaceDetector:
                 landmarks = {}
                 if results_mesh.multi_face_landmarks:
                     for face_landmarks in results_mesh.multi_face_landmarks:
-                        # Extract key landmarks (e.g., eyes, nose)
-                        # Example: right eye, left eye, nose tip
-                        landmarks["right_eye"] = (int(face_landmarks.landmark[self.mp_face_mesh.FACEMESH_RIGHT_EYE[0]].x * w), 
-                                                 int(face_landmarks.landmark[self.mp_face_mesh.FACEMESH_RIGHT_EYE[0]].y * h))
-                        landmarks["left_eye"] = (int(face_landmarks.landmark[self.mp_face_mesh.FACEMESH_LEFT_EYE[0]].x * w), 
-                                                int(face_landmarks.landmark[self.mp_face_mesh.FACEMESH_LEFT_EYE[0]].y * h))
-                        landmarks["nose_tip"] = (int(face_landmarks.landmark[self.mp_face_mesh.FACEMESH_NOSE_TIP[0]].x * w), 
-                                                int(face_landmarks.landmark[self.mp_face_mesh.FACEMESH_NOSE_TIP[0]].y * h))
-                        # Add more landmarks as needed for forehead, chin, etc.
-                        # For example, a point on the forehead (approximate)
-                        landmarks["forehead"] = (int(face_landmarks.landmark[10].x * w), int(face_landmarks.landmark[10].y * h)) # Example landmark for forehead
+                        # Extract key landmarks using specific indices from MediaPipe FaceMesh
+                        # Landmark indices reference: https://github.com/google/mediapipe/blob/master/mediapipe/python/solutions/face_mesh_connections.py
+                        # Right eye outer corner: 33, inner corner: 133
+                        # Left eye outer corner: 362, inner corner: 263
+                        # Nose tip: 1
+                        # Forehead (top of face): 10
+                        # Chin: 152
+
+                        # Right eye center (approximate using outer corner index 33)
+                        landmarks["right_eye"] = (int(face_landmarks.landmark[33].x * w),
+                                                 int(face_landmarks.landmark[33].y * h))
+                        # Left eye center (approximate using outer corner index 263)
+                        landmarks["left_eye"] = (int(face_landmarks.landmark[263].x * w),
+                                                int(face_landmarks.landmark[263].y * h))
+                        # Nose tip
+                        landmarks["nose_tip"] = (int(face_landmarks.landmark[1].x * w),
+                                                int(face_landmarks.landmark[1].y * h))
+                        # Forehead point (top of face)
+                        landmarks["forehead"] = (int(face_landmarks.landmark[10].x * w),
+                                                int(face_landmarks.landmark[10].y * h))
+                        # Chin
+                        landmarks["chin"] = (int(face_landmarks.landmark[152].x * w),
+                                            int(face_landmarks.landmark[152].y * h))
 
                 faces_info.append({"bbox": bbox, "score": score, "landmarks": landmarks})
         

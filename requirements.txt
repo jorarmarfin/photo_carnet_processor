@@ -1,8 +1,13 @@
-mediapipe
-rembg
-opencv-python
-Pillow
-typer
-numpy
-tqdm
-PyYAML
+# Core dependencies for photo carnet processor
+mediapipe>=0.10.21
+rembg>=2.0.59
+opencv-python>=4.8.0
+opencv-contrib-python>=4.8.0
+Pillow>=10.0.0
+typer>=0.9.0
+numpy>=1.26.0,<3.0.0
+tqdm>=4.66.0
+PyYAML>=6.0
+onnxruntime>=1.16.0
+rich>=13.0.0
+

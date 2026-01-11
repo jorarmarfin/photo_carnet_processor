@@ -1,0 +1,46 @@
+{
+    "input_path": "input/26f011173b513ea1a1f92ea4c4e1926f.jpeg",
+    "status": "ok",
+    "error_reason": "Unknown error",
+    "detector_used": "mediapipe",
+    "segmentation_model": "rembg",
+    "face_bbox": [
+        379,
+        469,
+        703,
+        703
+    ],
+    "landmarks": {
+        "right_eye": [
+            517,
+            646
+        ],
+        "left_eye": [
+            939,
+            645
+        ],
+        "nose_tip": [
+            734,
+            798
+        ],
+        "forehead": [
+            726,
+            396
+        ],
+        "chin": [
+            738,
+            1157
+        ]
+    },
+    "confidence": 0.9242979884147644,
+    "rotation_angle": 0.0,
+    "crop_box": [
+        169,
+        102,
+        1123,
+        1497
+    ],
+    "blur_score": 4.613963475677083,
+    "halo_score": 0.0,
+    "output_path": "output/26f011173b513ea1a1f92ea4c4e1926f_id.jpg"
+}

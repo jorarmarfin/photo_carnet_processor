@@ -1,6 +1,6 @@
 import cv2
 import numpy as np
-from typing import Dict, Any, Tuple
+from typing import Dict, Any, Tuple, Optional
 
 class FaceCropper:
     def __init__(self, config: Any):
@@ -16,13 +16,20 @@ class FaceCropper:
         # Calculate angle between eyes
         dY = right_eye[1] - left_eye[1]
         dX = right_eye[0] - left_eye[0]
-        angle = np.degrees(np.arctan2(dY, dX))
+        angle = float(np.degrees(np.arctan2(dY, dX)))
 
-        # Get center of eyes
-        eyes_center = ((left_eye[0] + right_eye[0]) // 2, (left_eye[1] + right_eye[1]) // 2)
+        # Limit rotation angle to small corrections only (max ±30 degrees)
+        # Large angles indicate the face detection might be on an upside-down image
+        # which should have been handled by EXIF orientation correction
+        if abs(angle) > 30:
+            # Skip rotation for extreme angles
+            return image, 0.0
+
+        # Get center of eyes (convert to native Python int for OpenCV)
+        eyes_center = (int((left_eye[0] + right_eye[0]) // 2), int((left_eye[1] + right_eye[1]) // 2))
 
         # Perform rotation
-        M = cv2.getRotationMatrix2D(eyes_center, angle, 1)
+        M = cv2.getRotationMatrix2D(eyes_center, angle, 1.0)
         aligned_image = cv2.warpAffine(image, M, (image.shape[1], image.shape[0]), flags=cv2.INTER_CUBIC)
 
         return aligned_image, angle

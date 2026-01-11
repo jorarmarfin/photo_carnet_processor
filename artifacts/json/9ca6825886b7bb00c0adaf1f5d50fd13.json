@@ -1,0 +1,7 @@
+{
+    "input_path": "input/9ca6825886b7bb00c0adaf1f5d50fd13.jpeg",
+    "status": "error",
+    "error_reason": "No se detectó ninguna cara principal con confianza.",
+    "detector_used": "mediapipe",
+    "segmentation_model": "rembg"
+}

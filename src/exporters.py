@@ -1,7 +1,9 @@
-import cv2
 import json
+import shutil
 from pathlib import Path
-from typing import Dict, Any
+from typing import Dict, Any, Union
+from PIL import Image
+import numpy as np
 
 from src.utils import save_json_metadata
 
@@ -9,7 +11,7 @@ class ImageExporter:
     def __init__(self, config: Any):
         self.config = config
 
-    def export_image(self, image: cv2.Mat, original_filename: str, metadata: Dict[str, Any], output_dir: Path) -> Path:
+    def export_image(self, image: Union[Image.Image, np.ndarray], original_filename: str, metadata: Dict[str, Any], output_dir: Path) -> Path:
         stem = Path(original_filename).stem
         output_filename = f"{stem}_id.{self.config.output_format}"
         output_path = output_dir / output_filename
@@ -17,14 +19,24 @@ class ImageExporter:
         # Ensure output directory exists
         output_dir.mkdir(parents=True, exist_ok=True)
 
-        # Save image
-        if self.config.output_format.lower() == "jpg" or self.config.output_format.lower() == "jpeg":
-            cv2.imwrite(str(output_path), image, [int(cv2.IMWRITE_JPEG_QUALITY), self.config.output_quality])
+        # Convert numpy array to PIL Image if needed
+        if isinstance(image, np.ndarray):
+            pil_image = Image.fromarray(image)
+        else:
+            pil_image = image
+
+        # Ensure RGB mode for saving as JPEG
+        if pil_image.mode != 'RGB':
+            pil_image = pil_image.convert('RGB')
+
+        # Save image using PIL
+        if self.config.output_format.lower() in ("jpg", "jpeg"):
+            pil_image.save(str(output_path), "JPEG", quality=self.config.output_quality)
         elif self.config.output_format.lower() == "png":
-            cv2.imwrite(str(output_path), image)
+            pil_image.save(str(output_path), "PNG")
         else:
             # Default to JPG if format is unknown
-            cv2.imwrite(str(output_path), image, [int(cv2.IMWRITE_JPEG_QUALITY), self.config.output_quality])
+            pil_image.save(str(output_path), "JPEG", quality=self.config.output_quality)
 
         # Update metadata with output path and status
         metadata["output_path"] = str(output_path)
@@ -46,7 +58,6 @@ class ImageExporter:
         self.config.error_dir.mkdir(parents=True, exist_ok=True)
 
         # Copy original image to error folder
-        import shutil
         shutil.copy(original_image_path, error_path)
 
         # Update metadata with error info
@@ -63,7 +74,6 @@ class ImageExporter:
 if __name__ == "__main__":
     from src.config import Config
     from src.utils import create_dirs
-    import numpy as np
 
     # Setup config and directories
     cfg = Config()
@@ -71,8 +81,8 @@ if __name__ == "__main__":
 
     exporter = ImageExporter(cfg)
 
-    # Create a dummy image
-    dummy_image = np.full((cfg.output_size[1], cfg.output_size[0], 3), (0, 255, 0), dtype=np.uint8) # Green image
+    # Create a dummy image using PIL
+    dummy_image = Image.new('RGB', (cfg.output_size[0], cfg.output_size[1]), (0, 255, 0))  # Green image
     original_filename = "test_image.jpg"
     metadata = {"detector_used": "mediapipe", "confidence": 0.95}
 
@@ -83,8 +93,9 @@ if __name__ == "__main__":
 
     # Test export_error
     dummy_error_image_path = Path("dummy_error.jpg")
-    cv2.imwrite(str(dummy_error_image_path), np.zeros((100, 100, 3), dtype=np.uint8)) # Create a dummy error image
+    dummy_error = Image.new('RGB', (100, 100), (0, 0, 0))
+    dummy_error.save(str(dummy_error_image_path))
     error_metadata = {"detector_used": "mediapipe", "confidence": 0.1}
     exporter.export_error(dummy_error_image_path, error_metadata, "No se detectó cara con suficiente confianza.")
     print(f"Error image and metadata exported for {dummy_error_image_path.name}")
-    dummy_error_image_path.unlink() # Clean up dummy error image
+    dummy_error_image_path.unlink()  # Clean up dummy error image

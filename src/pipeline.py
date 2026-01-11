@@ -2,6 +2,7 @@ import cv2
 import numpy as np
 from pathlib import Path
 from typing import Dict, Any, Optional
+from PIL import Image, ImageOps
 
 from src.config import Config
 from src.detectors import FaceDetector
@@ -10,6 +11,27 @@ from src.segmenter import BackgroundSegmenter
 from src.exporters import ImageExporter
 from src.quality import ImageQuality
 from src.utils import save_json_metadata
+
+
+def load_image_with_exif(image_path: Path) -> np.ndarray:
+    """
+    Load image and correct orientation based on EXIF data.
+    Returns image in BGR format (OpenCV compatible).
+    """
+    pil_image = Image.open(image_path)
+
+    # Apply EXIF orientation automatically using ImageOps
+    # This handles all 8 possible EXIF orientation values correctly
+    pil_image = ImageOps.exif_transpose(pil_image)
+
+    # Convert to RGB then to BGR for OpenCV
+    if pil_image.mode != 'RGB':
+        pil_image = pil_image.convert('RGB')
+
+    image_rgb = np.array(pil_image)
+    image_bgr = cv2.cvtColor(image_rgb, cv2.COLOR_RGB2BGR)
+
+    return image_bgr
 
 class PhotoCarnetPipeline:
     def __init__(self, config: Config):
@@ -30,7 +52,8 @@ class PhotoCarnetPipeline:
         }
 
         try:
-            image = cv2.imread(str(image_path))
+            # Load image with EXIF orientation correction
+            image = load_image_with_exif(image_path)
             if image is None:
                 raise ValueError(f"No se pudo cargar la imagen: {image_path}")
 
@@ -66,11 +89,18 @@ class PhotoCarnetPipeline:
             if processed_bgr is None or alpha_mask is None:
                 raise ValueError("Fallo la segmentación del fondo.")
             
-            final_image = self.bg_segmenter.compose_with_white_background(processed_bgr, alpha_mask, self.config.output_size)
+            final_image = self.bg_segmenter.compose_with_white_background(processed_bgr, alpha_mask, tuple(self.config.output_size))
 
             # Stage D: Quality Checks (before export)
-            blur_score = self.image_quality.calculate_blur_score(final_image)
-            halo_score = self.image_quality.calculate_halo_score(final_image, alpha_mask) # Note: alpha_mask here is from cropped_face, not final_image size
+            # Convert PIL Image to numpy array for quality checks
+            final_image_np = np.array(final_image)
+            # Convert RGB to BGR for OpenCV quality checks
+            final_image_bgr = cv2.cvtColor(final_image_np, cv2.COLOR_RGB2BGR)
+
+            blur_score = self.image_quality.calculate_blur_score(final_image_bgr)
+            # Convert PIL alpha mask to numpy for halo check
+            alpha_mask_np = np.array(alpha_mask)
+            halo_score = self.image_quality.calculate_halo_score(final_image_bgr, alpha_mask_np)
             metadata["blur_score"] = blur_score
             metadata["halo_score"] = halo_score
 
